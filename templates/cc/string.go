@@ -78,7 +78,7 @@ const strTpl = `
 	{
 		const std::string prefix = {{ lit $r.GetPrefix }};
 		if (!pgv::IsPrefix(prefix, {{ accessor . }})) {
-			{{ err . "value does not have prefix " (lit $r.GetPrefix) }}
+			{{ err . "value does not have prefix " (quote $r.GetPrefix) }}
 		}
 	}
 	{{ end }}
@@ -88,7 +88,7 @@ const strTpl = `
 		const std::string suffix = {{ lit $r.GetSuffix }};
 		const std::string& value = {{ accessor . }};
 		if (!pgv::IsSuffix(suffix, value)) {
-			{{ err . "value does not have suffix " (lit $r.GetSuffix) }}
+			{{ err . "value does not have suffix " (quote $r.GetSuffix) }}
 		}
 	}
 	{{ end }}
@@ -96,7 +96,7 @@ const strTpl = `
 	{{ if $r.Contains }}
 	{
 		if (!pgv::Contains({{ accessor . }}, {{ lit $r.GetContains }})) {
-			{{ err . "value does not contain substring " (lit $r.GetContains) }}
+			{{ err . "value does not contain substring " (quote $r.GetContains) }}
 		}
 	}
         {{ end }}
@@ -104,7 +104,7 @@ const strTpl = `
 	{{ if $r.NotContains }}
 	{
 		if (pgv::Contains({{ accessor . }}, {{ lit $r.GetNotContains }})) {
-			{{ err . "value contains substring " (lit $r.GetNotContains) }}
+			{{ err . "value contains substring " (quote $r.GetNotContains) }}
 		}
 	}
 	{{ end }}
@@ -113,7 +113,7 @@ const strTpl = `
         {
                 if (!RE2::FullMatch(re2::StringPiece({{ accessor . }}.c_str(), {{ accessor . }}.size()),
                                     {{ lookup $f "Pattern" }})) {
-		        {{ err . "value does not match regex pattern " (lit $r.GetPattern) }}
+		        {{ err . "value does not match regex pattern " (quote $r.GetPattern) }}
 	        }
         }
 	{{ end }}

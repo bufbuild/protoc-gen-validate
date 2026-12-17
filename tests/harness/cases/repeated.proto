@@ -41,3 +41,5 @@ message RepeatedMinAndItemLen { repeated string val = 1 [(validate.rules).repeat
 message RepeatedMinAndMaxItemLen { repeated string val = 1 [(validate.rules).repeated.min_items = 1, (validate.rules).repeated.max_items = 3]; }
 message RepeatedDuration { repeated google.protobuf.Duration val = 1 [(validate.rules).repeated = { items { duration { gte { nanos: 1000000}}}}]; }
 message RepeatedExactIgnore { repeated uint32 val = 1 [(validate.rules).repeated = {min_items: 3, max_items: 3, ignore_empty: true}]; }
+
+message RepeatedStringInNul { repeated string val = 1 [(validate.rules).repeated.items.string = {in: ["ok\000X", "y"]}]; }

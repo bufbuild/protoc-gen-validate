@@ -5,9 +5,9 @@
 ![Slack](https://img.shields.io/badge/slack-buf-%23e01563)
 
 > [!IMPORTANT]
-> protoc-gen-validate (PGV) has reached a stable state and is in maintenance mode.
+> protoc-gen-validate (PGV) is archived.
 >
-> We recommend that new and existing projects transition to using [`protovalidate`][pv].
+> New and existing projects should transition to using [`protovalidate`][pv].
 > Our [migration guide][migration-guide] walks you through the process.
 > 
 > Read [our blog post][pv-announce] if you want to learn more about the limitations of protoc-gen-validate and

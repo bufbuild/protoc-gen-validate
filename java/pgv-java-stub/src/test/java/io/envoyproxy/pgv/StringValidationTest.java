@@ -154,6 +154,46 @@ public class StringValidationTest {
     }
 
     @Test
+    public void emailDisplayNameWorks() throws ValidationException {
+        // Match
+        StringValidation.email("x", "<foo@bar.com>");
+        StringValidation.email("x", "\"Smith, John\" <foo@bar.com>");
+        StringValidation.email("x", "\"Smith \\\"JJ\\\" John\" <foo@bar.com>");
+        StringValidation.email("x", "J. R. R. Tolkien <foo@bar.com>");
+        StringValidation.email("x", "  Name\t<foo@bar.com>");
+        StringValidation.email("x", "Name<foo@bar.com>");
+        StringValidation.email("x", "Caf\u00e9 <foo@bar.com>");
+        StringValidation.email("x", "\"a<b\" <foo@bar.com>");
+        // No Match
+        String[] invalid = {
+            "\r\nBcc: victim@example.com <a@b.com>",
+            "Bcc: victim@example.com <a@b.com>",
+            "a@b.com>",
+            "\u0000Bcc <a@b.com>",
+            "Name\r\n<a@b.com>",
+            "Name\n<a@b.com>",
+            "Name\u0085 <a@b.com>",
+            "Name\u2028 <a@b.com>",
+            "<<a@b.com>",
+            "a <b> <a@b.com>",
+            "Na,me <a@b.com>",
+            "Na;me <a@b.com>",
+            "Na:me <a@b.com>",
+            "a@b <a@b.com>",
+            "(comment) <a@b.com>",
+            "\"unterminated <a@b.com>",
+            "\"bad\r\nquote\" <a@b.com>",
+            "\"trailing backslash\\\" <a@b.com>",
+            "Name <not an address>",
+        };
+        for (String value : invalid) {
+            assertThatThrownBy(() -> StringValidation.email("x", value))
+                    .as(value)
+                    .isInstanceOf(ValidationException.class);
+        }
+    }
+
+    @Test
     public void hostNameWorks() throws ValidationException {
         // Match
         StringValidation.hostName("x", "google.com");

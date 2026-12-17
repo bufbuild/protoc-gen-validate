@@ -106,12 +106,24 @@ static inline bool NotContains(const string& search_in, const string& to_find) {
   return !Contains(search_in, to_find);
 }
 
+// inet_pton reads a C string, so a value with an embedded NUL would be
+// judged only by the part before the NUL. Such a value is never an address.
+static inline bool HasNul(const string& to_validate) {
+  return to_validate.find('\0') != string::npos;
+}
+
 static inline bool IsIpv4(const string& to_validate) {
+  if (HasNul(to_validate)) {
+    return false;
+  }
   struct sockaddr_in sa;
   return !(inet_pton(AF_INET, to_validate.c_str(), &sa.sin_addr) < 1);
 }
 
 static inline bool IsIpv6(const string& to_validate) {
+  if (HasNul(to_validate)) {
+    return false;
+  }
   struct sockaddr_in6 sa_six;
   return !(inet_pton(AF_INET6, to_validate.c_str(), &sa_six.sin6_addr) < 1);
 }

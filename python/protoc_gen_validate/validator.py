@@ -3,6 +3,7 @@ import re
 import struct
 import sys
 import time
+import unicodedata
 import uuid
 from functools import lru_cache
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -286,9 +287,76 @@ def _validateHostName(host):
     return True
 
 
+_ATEXT_SPECIALS = "!#$%&'*+-/=?^_`{|}~."
+
+
+def _is_visible_non_ascii(c):
+    return ord(c) > 0x7f and unicodedata.category(c) != 'Cc' and not unicodedata.category(c).startswith('Z')
+
+
+def _is_quoted_pair_char(c):
+    # Text allowed after a backslash inside a quoted string.
+    return c in ' \t' or ' ' < c < '\x7f' or _is_visible_non_ascii(c)
+
+
+def _is_quoted_char(c):
+    return c not in '"\\' and _is_quoted_pair_char(c)
+
+
+def _quoted_string_end(name, start):
+    """Return the index just past the closing quote of a quoted string whose
+    content starts at `start`, or -1 if the quoted string is malformed."""
+    i = start
+    while i < len(name):
+        c = name[i]
+        if c == '"':
+            return i + 1
+        if c == '\\':
+            i += 1
+            if i >= len(name) or not _is_quoted_pair_char(name[i]):
+                return -1
+        elif not _is_quoted_char(c):
+            return -1
+        i += 1
+    return -1
+
+
+def _is_display_name(name):
+    """Report whether `name` is an RFC 5322 phrase: atoms (which may contain
+    dots) and quoted strings, separated by spaces or tabs."""
+    i = 0
+    while i < len(name):
+        c = name[i]
+        if c == '"':
+            i = _quoted_string_end(name, i + 1)
+            if i < 0:
+                return False
+        elif c in ' \t' or (c.isascii() and c.isalnum()) or c in _ATEXT_SPECIALS or _is_visible_non_ascii(c):
+            i += 1
+        else:
+            return False
+    return True
+
+
+def _angle_address_start(addr):
+    """Return the index of the '<' that opens the angle address ending at the
+    last character of `addr`, skipping any '<' inside a quoted local part, or
+    -1 if there is none."""
+    inside_quotes = False
+    for i in range(len(addr) - 2, -1, -1):
+        if addr[i] == '"':
+            inside_quotes = not inside_quotes
+        elif addr[i] == '<' and not inside_quotes:
+            return i
+    return -1
+
+
 def _validateEmail(addr):
-    if '<' in addr and '>' in addr:
-        addr = addr.split("<")[1].split(">")[0]
+    if addr.endswith('>'):
+        start = _angle_address_start(addr)
+        if start < 0 or not _is_display_name(addr[:start]):
+            return False
+        addr = addr[start + 1:-1]
 
     if not validate_email(addr):
         return False
@@ -897,8 +965,8 @@ def any_template(option_value, name, repeated=False):
     {% else %}
     if _has_field(p, \"{{ name.split('.')[-1] }}\"):
     {% endif %}
-        if {{ name }}.type_url not in {{ o['in'] }}:
-            raise ValidationFailed(\"{{ name }} not in {{ o['in'] }}\")
+        if {{ name }}.type_url not in {{ repr(list(o['in'])) }}:
+            raise ValidationFailed({{ repr(name + " not in " + str(list(o['in']))) }})
     {%- endif %}
     {%- if o['not_in'] %}
     {% if repeated %}
@@ -906,12 +974,13 @@ def any_template(option_value, name, repeated=False):
     {% else %}
     if _has_field(p, \"{{ name.split('.')[-1] }}\"):
     {% endif %}
-        if {{ name }}.type_url in {{ o['not_in'] }}:
-            raise ValidationFailed(\"{{ name }} in {{ o['not_in'] }}\")
+        if {{ name }}.type_url in {{ repr(list(o['not_in'])) }}:
+            raise ValidationFailed({{ repr(name + " in " + str(list(o['not_in']))) }})
     {%- endif %}
     """
     return Template(any_tmpl).render(
-        o=option_value.any, name=name, required_template=required_template, repeated=repeated)
+        o=option_value.any, name=name, required_template=required_template, repeated=repeated,
+        repr=_pyrepr, list=list, str=str)
 
 
 def bytes_template(option_value, name):
@@ -954,46 +1023,26 @@ def bytes_template(option_value, name):
     except ValueError:
         raise ValidationFailed(\"{{ name }} is not a valid ipv6\")
     {%- endif -%}
-    {% if b['pattern'] %}
-        {% if sys.version_info[0] >= 3%}
-    if re.search({{ b['pattern'].encode('unicode-escape') }}, {{ name }}) is None:
-        raise ValidationFailed(\"{{ name }} pattern does not match b['pattern'].encode('unicode-escape')\")
-        {% else %}
-    if re.search(b\"{{ b['pattern'].encode('unicode-escape') }}\", {{ name }}) is None:
-        raise ValidationFailed(\"{{ name }} pattern does not match \")
-        {% endif %}
-    {% endif %}
-    {% if b['contains'] %}
-        {% if sys.version_info[0] >= 3 %}
-    if not {{ b['contains'] }} in {{ name }}:
-        raise ValidationFailed(\"{{ name }} does not contain {{ b['contains'] }}\")
-        {% else %}
-    if not b\"{{ b['contains'].encode('string_escape') }}\" in {{ name }}:
-        raise ValidationFailed(\"{{ name }} does not contain \")
-        {% endif %}
-    {% endif %}
-    {% if b['prefix'] %}
-        {% if sys.version_info[0] >= 3 %}
-    if not {{ name }}.startswith({{ b['prefix'] }}):
-        raise ValidationFailed(\"{{ name }} does not start with prefix {{ b['prefix'] }}\")
-        {% else %}
-    if not {{name}}.startswith(b\"{{ b['prefix'].encode('string_escape') }}\"):
-        raise ValidationFailed(\"{{ name }} does not start with prefix {{ b['prefix'].encode('string_escape') }}\")
-        {% endif %}
-    {% endif %}
-    {% if b['suffix'] %}
-        {% if sys.version_info[0] >= 3 %}
-    if not {{ name }}.endswith({{ b['suffix'] }}):
-        raise ValidationFailed(\"{{ name }} does not end with suffix {{ b['suffix'] }}\")
-        {% else %}
-    if not {{name}}.endswith(b\"{{ b['suffix'].encode('string_escape') }}\"):
-        raise ValidationFailed(\"{{ name }} does not end with suffix {{ b['suffix'] }}\")
-        {% endif %}
-    {% endif %}
+    {%- if b['pattern'] %}
+    if re.search({{ repr(b['pattern'].encode('unicode-escape')) }}, {{ name }}) is None:
+        raise ValidationFailed({{ repr(name + " pattern does not match " + b['pattern']) }})
+    {%- endif -%}
+    {%- if b['contains'] %}
+    if {{ repr(b['contains']) }} not in {{ name }}:
+        raise ValidationFailed({{ repr(name + " does not contain " + str(b['contains'])) }})
+    {%- endif -%}
+    {%- if b['prefix'] %}
+    if not {{ name }}.startswith({{ repr(b['prefix']) }}):
+        raise ValidationFailed({{ repr(name + " does not start with prefix " + str(b['prefix'])) }})
+    {%- endif -%}
+    {%- if b['suffix'] %}
+    if not {{ name }}.endswith({{ repr(b['suffix']) }}):
+        raise ValidationFailed({{ repr(name + " does not end with suffix " + str(b['suffix'])) }})
+    {%- endif %}
     {% endfilter %}
     """
-    return Template(bytes_tmpl).render(sys=sys, o=option_value, name=name,
-                                       const_template=const_template, in_template=in_template, b=option_value.bytes)
+    return Template(bytes_tmpl).render(o=option_value, name=name, const_template=const_template,
+                                       in_template=in_template, b=option_value.bytes, repr=_pyrepr, str=str)
 
 
 def switcher_template(accessor, name, field, map=False):

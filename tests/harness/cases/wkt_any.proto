@@ -9,3 +9,5 @@ message AnyNone     { google.protobuf.Any val = 1; }
 message AnyRequired { google.protobuf.Any val = 1 [(validate.rules).any.required = true]; }
 message AnyIn       { google.protobuf.Any val = 1 [(validate.rules).any = {in: ["type.googleapis.com/google.protobuf.Duration"]}];}
 message AnyNotIn    { google.protobuf.Any val = 1 [(validate.rules).any = {not_in: ["type.googleapis.com/google.protobuf.Timestamp"]}];}
+message AnyInEscapes    { google.protobuf.Any val = 1 [(validate.rules).any = {in: ["type.googleapis.com/a\"b", "type.googleapis.com/c\\d"]}];}
+message AnyNotInEscapes { google.protobuf.Any val = 1 [(validate.rules).any = {not_in: ["type.googleapis.com/a\"b\\u0022"]}];}

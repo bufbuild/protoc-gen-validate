@@ -9,6 +9,8 @@ go_library(
     name = "go_default_library",
     srcs = [
         "cases.go",
+        "email_cases.go",
+        "escape_cases.go",
         "executor.go",
         "harness.go",
         "worker.go",

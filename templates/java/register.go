@@ -7,6 +7,7 @@ import (
 	"strings"
 	"text/template"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/iancoleman/strcase"
 	pgs "github.com/lyft/protoc-gen-star/v2"
@@ -41,7 +42,7 @@ func Register(tpl *template.Template, params pgs.Parameters) {
 		"durLit":                   fns.durLit,
 		"fieldName":                fns.fieldName,
 		"javaPackage":              javaPackage,
-		"javaStringEscape":         fns.javaStringEscape,
+		"javaStringLit":            fns.javaStringLit,
 		"javaTypeFor":              fns.javaTypeFor,
 		"javaTypeLiteralSuffixFor": fns.javaTypeLiteralSuffixFor,
 		"hasAccessor":              fns.hasAccessor,
@@ -439,14 +440,32 @@ func (fns javaFuncs) javaTypeLiteralSuffixForPrototype(t pgs.ProtoType) string {
 	}
 }
 
-func (fns javaFuncs) javaStringEscape(s string) string {
-	s = fmt.Sprintf("%q", s)
-	s = s[1 : len(s)-1]
-	s = strings.ReplaceAll(s, `\u00`, `\x`)
-	s = strings.ReplaceAll(s, `\x`, `\\x`)
-	// s = strings.ReplaceAll(s, `\`, `\\`)
-	s = strings.ReplaceAll(s, `"`, `\"`)
-	return `"` + s + `"`
+// javaStringLit returns s as a quoted Java string literal. Quotes and
+// backslashes are escaped, control characters use octal escapes, and every
+// non-ASCII character becomes a UTF-16 \uXXXX escape. The result never holds
+// a raw line terminator or a backslash that javac would read as the start of
+// a Unicode escape.
+func (fns javaFuncs) javaStringLit(s string) string {
+	var sb strings.Builder
+	sb.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"':
+			sb.WriteString(`\"`)
+		case r == '\\':
+			sb.WriteString(`\\`)
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&sb, `\%03o`, r)
+		case r < 0x7f:
+			sb.WriteRune(r)
+		default:
+			for _, unit := range utf16.Encode([]rune{r}) {
+				fmt.Fprintf(&sb, `\u%04x`, unit)
+			}
+		}
+	}
+	sb.WriteByte('"')
+	return sb.String()
 }
 
 func (fns javaFuncs) camelCase(name pgs.Name) string {

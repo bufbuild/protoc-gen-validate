@@ -39,3 +39,5 @@ message MultipleMaps {
 
 message MapKeysIn {map<string, string> val = 1 [(validate.rules).map.keys.string = {in: ["foo", "bar"]}]; }
 message MapKeysNotIn {map<string, string> val = 1 [(validate.rules).map.keys.string = {not_in: ["foo", "bar"]}]; }
+
+message MapKeysInNul { map<string, string> val = 1 [(validate.rules).map.keys.string = {in: ["ok\000X", "y"]}]; }

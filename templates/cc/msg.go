@@ -109,14 +109,12 @@ const msgTpl = `
 	{{ end }}{{ end }}
 
         {{ if has .Rules "Pattern"}}{{ if .Rules.Pattern }}
-               const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ lit .Rules.GetPattern }},
-                                                            sizeof({{ lit .Rules.GetPattern }}) - 1));
+               const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ cstr .Rules.GetPattern }}, {{ len .Rules.GetPattern }}));
 	{{ end }}{{ end }}
 
 	{{ if has .Rules "Items"}}{{ if .Rules.Items }}
         {{ if has .Rules.Items.GetString_ "Pattern" }} {{ if .Rules.Items.GetString_.Pattern }}
-               const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ lit .Rules.Items.GetString_.GetPattern }},
-                                              sizeof({{ lit .Rules.Items.GetString_.GetPattern }}) - 1));
+               const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ cstr .Rules.Items.GetString_.GetPattern }}, {{ len .Rules.Items.GetString_.GetPattern }}));
 	{{ end }}{{ end }}
         {{ end }}{{ end }}
 
@@ -136,15 +134,13 @@ const msgTpl = `
 		};
 	{{ end }}{{ end }}
 	{{ if has .Rules.Keys.GetString_ "Pattern" }} {{ if .Rules.Keys.GetString_.Pattern }}
-		const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ lit .Rules.Keys.GetString_.GetPattern }},
-                                              sizeof({{ lit .Rules.Keys.GetString_.GetPattern }}) - 1));
+		const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ cstr .Rules.Keys.GetString_.GetPattern }}, {{ len .Rules.Keys.GetString_.GetPattern }}));
 	{{ end }}{{ end }}
 	{{ end }}{{ end }}
 
 	{{ if has .Rules "Values"}}{{ if .Rules.Values }}
 	{{ if has .Rules.Values.GetString_ "Pattern" }} {{ if .Rules.Values.GetString_.Pattern }}
-		const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ lit .Rules.Values.GetString_.GetPattern }},
-                                              sizeof({{ lit .Rules.Values.GetString_.GetPattern }}) - 1));
+		const re2::RE2 {{ lookup .Field "Pattern" }}(re2::StringPiece({{ cstr .Rules.Values.GetString_.GetPattern }}, {{ len .Rules.Values.GetString_.GetPattern }}));
 	{{ end }}{{ end }}
 	{{ end }}{{ end }}
 
@@ -175,7 +171,7 @@ bool Validate(const {{ class . }}& m, pgv::ValidationMsg* err) {
 				{{ end -}}
 					default:
 				{{- if required . }}
-						*err = "field: " {{ .Name | quote | lit }} ", reason: is required";
+						*err = "field: " {{ .Name | quote | cstr }} ", reason: is required";
 						return false;
 				{{ end }}
 					break;

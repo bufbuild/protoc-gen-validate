@@ -21,3 +21,16 @@ message BytesIP          { bytes val = 1 [(validate.rules).bytes.ip = true]; }
 message BytesIPv4        { bytes val = 1 [(validate.rules).bytes.ipv4 = true]; }
 message BytesIPv6        { bytes val = 1 [(validate.rules).bytes.ipv6 = true]; }
 message BytesIPv6Ignore  { bytes val = 1 [(validate.rules).bytes = {ipv6: true, ignore_empty: true}]; }
+
+// Rule values with characters that must be escaped in generated code.
+message BytesContainsEscapes     { bytes val = 1 [(validate.rules).bytes.contains = "\"'\\"]; }
+message BytesPrefixEscapes       { bytes val = 1 [(validate.rules).bytes.prefix = "\"); \\"]; }
+message BytesSuffixEscapes       { bytes val = 1 [(validate.rules).bytes.suffix = "\\x41\""]; }
+message BytesPrefixEscapesIgnore { bytes val = 1 [(validate.rules).bytes = {prefix: "'\"", ignore_empty: true}]; }
+message BytesInLowByte           { bytes val = 1 [(validate.rules).bytes = {in: ["\005a", "\017"]}]; }
+message BytesConstNul            { bytes val = 1 [(validate.rules).bytes.const = "\000\001"]; }
+message BytesInNul               { bytes val = 1 [(validate.rules).bytes = {in: ["\000\001", "\000\002"]}]; }
+message BytesNotInNul            { bytes val = 1 [(validate.rules).bytes = {not_in: ["\000\001"]}]; }
+message BytesPrefixNul           { bytes val = 1 [(validate.rules).bytes.prefix = "\000\001\002"]; }
+message BytesSuffixNul           { bytes val = 1 [(validate.rules).bytes.suffix = "\000\377"]; }
+message BytesContainsNul         { bytes val = 1 [(validate.rules).bytes.contains = "\000\001"]; }

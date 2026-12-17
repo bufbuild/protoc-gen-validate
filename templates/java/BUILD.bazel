@@ -1,4 +1,4 @@
-load("@io_bazel_rules_go//go:def.bzl", "go_library")
+load("@io_bazel_rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "java",
@@ -32,6 +32,13 @@ go_library(
         "@org_golang_google_protobuf//types/known/durationpb",
         "@org_golang_google_protobuf//types/known/timestamppb",
     ],
+)
+
+go_test(
+    name = "java_test",
+    srcs = ["register_test.go"],
+    embed = [":java"],
+    deps = ["@com_github_lyft_protoc_gen_star_v2//lang/go"],
 )
 
 alias(

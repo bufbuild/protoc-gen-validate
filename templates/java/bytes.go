@@ -19,7 +19,7 @@ const bytesConstTpl = `{{ $f := .Field }}{{ $r := .Rules -}}
 		};
 {{- end -}}
 {{- if $r.Pattern }}
-		private final com.google.re2j.Pattern {{ constantName . "Pattern" }} = com.google.re2j.Pattern.compile({{ javaStringEscape $r.GetPattern }});
+		private final com.google.re2j.Pattern {{ constantName . "Pattern" }} = com.google.re2j.Pattern.compile({{ javaStringLit $r.GetPattern }});
 {{- end -}}
 {{- if $r.Prefix }}
 		private final byte[] {{ constantName . "Prefix" }} = {{ byteArrayLit $r.GetPrefix }};

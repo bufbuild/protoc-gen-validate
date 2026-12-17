@@ -95,26 +95,34 @@ public final class StringValidation {
         }
     }
 
-    public static void email(final String field, String value) throws ValidationException {
+    public static void email(final String field, final String value) throws ValidationException {
+        String address = value;
         if (!value.isEmpty() && value.charAt(value.length() - 1) == '>') {
-            final char[] chars = value.toCharArray();
-            final StringBuilder sb = new StringBuilder();
-            boolean insideQuotes = false;
-            for (int i = chars.length - 2; i >= 0; i--) {
-                final char c = chars[i];
-                if (c == '<') {
-                    if (!insideQuotes) break;
-                } else if (c == '"') {
-                    insideQuotes = !insideQuotes;
-                }
-                sb.append(c);
+            final int open = angleAddressStart(value);
+            if (open < 0 || !EmailDisplayName.isValid(value.substring(0, open))) {
+                throw new ValidationException(field, enquote(value), "should be a valid email");
             }
-            value = sb.reverse().toString();
+            address = value.substring(open + 1, value.length() - 1);
         }
 
-        if (!Lazy.EMAIL_VALIDATOR.isValid(value)) {
+        if (!Lazy.EMAIL_VALIDATOR.isValid(address)) {
             throw new ValidationException(field, enquote(value), "should be a valid email");
         }
+    }
+
+    // Returns the index of the '<' that opens the angle address ending at the last character
+    // of value, skipping any '<' inside a quoted local part, or -1 if there is none.
+    private static int angleAddressStart(final String value) {
+        boolean insideQuotes = false;
+        for (int i = value.length() - 2; i >= 0; i--) {
+            final char c = value.charAt(i);
+            if (c == '"') {
+                insideQuotes = !insideQuotes;
+            } else if (c == '<' && !insideQuotes) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     public static void address(String field, String value) throws ValidationException {

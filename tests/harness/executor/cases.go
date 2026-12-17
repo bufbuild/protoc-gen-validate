@@ -55,6 +55,8 @@ func init() {
 		anyCases,
 		kitchenSink,
 		nestedCases,
+		escapeCases,
+		emailDisplayNameCases,
 	}
 
 	for _, set := range sets {

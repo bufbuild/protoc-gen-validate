@@ -21,8 +21,8 @@ func RegisterModule(tpl *template.Template, params pgs.Parameters) {
 
 	tpl.Funcs(map[string]interface{}{
 		"accessor":      fns.accessor,
-		"byteStr":       fns.byteStr,
 		"class":         fns.className,
+		"cstr":          cStringLit,
 		"cmt":           pgs.C80,
 		"ctype":         fns.cType,
 		"durGt":         fns.durGt,
@@ -170,11 +170,46 @@ func (fns CCFuncs) packageName(msg pgs.Entity) string {
 	return "::" + strings.Join(msg.Package().ProtoName().SplitOnDot(), "::")
 }
 
-func (fns CCFuncs) quote(s interface {
-	String() string
-},
-) string {
-	return strconv.Quote(s.String())
+// quote returns a string or bytes value as Go quoted text, and any other
+// value as its literal, for showing a rule value in an error message. The
+// result is not a C++ literal; pass it through cStringLit first.
+func (fns CCFuncs) quote(x interface{}) string {
+	switch val := reflect.Indirect(reflect.ValueOf(x)); {
+	case val.Kind() == reflect.String:
+		return strconv.Quote(val.String())
+	case val.Kind() == reflect.Slice && val.Type().Elem().Kind() == reflect.Uint8:
+		return strconv.Quote(string(val.Bytes()))
+	default:
+		return fns.lit(x)
+	}
+}
+
+// cStringLit returns s as a C++ string literal token. Every byte outside
+// printable ASCII becomes a three-digit octal escape, which, unlike a hex
+// escape, cannot absorb the characters that follow it. Quotes, backslashes,
+// and question marks (which could start a trigraph) are escaped as well.
+func cStringLit(s string) string {
+	var sb strings.Builder
+	sb.WriteByte('"')
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '"' || c == '\\' || c == '?':
+			sb.WriteByte('\\')
+			sb.WriteByte(c)
+		case c < 0x20 || c > 0x7e:
+			fmt.Fprintf(&sb, `\%03o`, c)
+		default:
+			sb.WriteByte(c)
+		}
+	}
+	sb.WriteByte('"')
+	return sb.String()
+}
+
+// cStringExpr returns a std::string expression holding exactly the bytes of
+// s. The explicit length keeps any NUL bytes in s.
+func cStringExpr(s string) string {
+	return fmt.Sprintf("::std::string(%s, %d)", cStringLit(s), len(s))
 }
 
 func (fns CCFuncs) err(ctx shared.RuleContext, reason ...interface{}) string {
@@ -202,8 +237,8 @@ func (fns CCFuncs) errIdxCause(ctx shared.RuleContext, idx, cause string, reason
 		output = append(output, `msg << "key for ";`)
 	}
 	output = append(output,
-		fmt.Sprintf(`msg << %q << "." << %s;`,
-			errName, fns.lit(pgsgo.PGGUpperCamelCase(f.Name()))))
+		fmt.Sprintf(`msg << %s << "." << %s;`,
+			cStringLit(errName), cStringLit(pgsgo.PGGUpperCamelCase(f.Name()).String())))
 
 	if idx != "" {
 		output = append(output, fmt.Sprintf(`msg << "[" << %s << "]";`, idx))
@@ -211,7 +246,7 @@ func (fns CCFuncs) errIdxCause(ctx shared.RuleContext, idx, cause string, reason
 		output = append(output, fmt.Sprintf(`msg << "[" << %s << "]";`, ctx.Index))
 	}
 
-	output = append(output, fmt.Sprintf(`msg << ": " << %q;`, fmt.Sprint(reason...)))
+	output = append(output, fmt.Sprintf(`msg << ": " << %s;`, cStringLit(fmt.Sprint(reason...))))
 
 	if cause != "nil" && cause != "" {
 		output = append(output, fmt.Sprintf(`msg << " | caused by " << %s;`, cause))
@@ -245,20 +280,14 @@ func (fns CCFuncs) lit(x interface{}) string {
 
 	switch val.Kind() {
 	case reflect.String:
-		return fmt.Sprintf("%q", x)
+		return cStringExpr(val.String())
 	case reflect.Uint8:
 		return fmt.Sprintf("%d", x)
 	case reflect.Slice:
-		els := make([]string, val.Len())
-		switch reflect.TypeOf(x).Elem().Kind() {
-		case reflect.Uint8:
-			for i, l := 0, val.Len(); i < l; i++ {
-				els[i] = fmt.Sprintf("\\x%x", val.Index(i).Interface())
-			}
-			return fmt.Sprintf("\"%s\"", strings.Join(els, ""))
-		default:
+		if val.Type().Elem().Kind() != reflect.Uint8 {
 			panic(fmt.Sprintf("don't know how to format literals of type %v", val.Kind()))
 		}
+		return cStringExpr(string(val.Bytes()))
 	case reflect.Float32:
 		return fmt.Sprintf("%fF", x)
 	default:
@@ -271,15 +300,6 @@ func (fns CCFuncs) isBytes(f interface {
 },
 ) bool {
 	return f.ProtoType() == pgs.BytesT
-}
-
-func (fns CCFuncs) byteStr(x []byte) string {
-	elms := make([]string, len(x))
-	for i, b := range x {
-		elms[i] = fmt.Sprintf(`\x%X`, b)
-	}
-
-	return fmt.Sprintf(`"%s"`, strings.Join(elms, ""))
 }
 
 func (fns CCFuncs) oneofTypeName(f pgs.Field) pgsgo.TypeName {
@@ -366,8 +386,6 @@ func (fns CCFuncs) cTypeOfString(s string) string {
 
 func (fns CCFuncs) inKey(f pgs.Field, x interface{}) string {
 	switch f.Type().ProtoType() {
-	case pgs.BytesT:
-		return fns.byteStr(x.([]byte))
 	case pgs.MessageT:
 		switch x := x.(type) {
 		case *durationpb.Duration:

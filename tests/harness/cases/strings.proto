@@ -38,8 +38,28 @@ message StringHttpHeaderValue     { string val = 1 [(validate.rules).string.well
 message StringValidHeader    { string val = 1 [(validate.rules).string = {well_known_regex: HTTP_HEADER_VALUE, strict: false}]; }
 message StringUUIDIgnore     { string val = 1 [(validate.rules).string = {uuid: true, ignore_empty: true}]; }
 
+// Rule values with characters that must be escaped in generated code.
+message StringConstEscapes       { string val = 1 [(validate.rules).string.const = "a\"b\\c\\u0022d\\u000ae\nf\303\251\360\237\230\200"]; }
+message StringInEscapes          { string val = 1 [(validate.rules).string = {in: ["a\"b", "c\\d", "\\u0022", "e\nf"]}]; }
+message StringNotInEscapes       { string val = 1 [(validate.rules).string = {not_in: ["a\"b", "\\u000a"]}]; }
+message StringPrefixEscapes      { string val = 1 [(validate.rules).string.prefix = "\"); x\\"]; }
+message StringContainsEscapes    { string val = 1 [(validate.rules).string.contains = "\\\"\n"]; }
+message StringNotContainsEscapes { string val = 1 [(validate.rules).string.not_contains = "\"\\"]; }
+message StringSuffixEscapes      { string val = 1 [(validate.rules).string.suffix = "\\u0022\""]; }
+message StringPatternQuote       { string val = 1 [(validate.rules).string.pattern = "^a\"b\\\\c$"]; }
+
 message StringInOneOf {
     oneof foo {
       string bar = 1 [(validate.rules).string = {in: "a" in: "b"}];
     }
   }
+message StringConstNul           { string val = 1 [(validate.rules).string.const = "a\000b"]; }
+message StringInNul              { string val = 1 [(validate.rules).string = {in: ["ok\000X", "A\000a"]}]; }
+message StringNotInNul           { string val = 1 [(validate.rules).string = {not_in: ["bad\000x"]}]; }
+message StringPrefixNul          { string val = 1 [(validate.rules).string.prefix = "ab\000cd"]; }
+message StringSuffixNul          { string val = 1 [(validate.rules).string.suffix = "\000z"]; }
+message StringContainsNul        { string val = 1 [(validate.rules).string.contains = "a\000b"]; }
+message StringNotContainsNul     { string val = 1 [(validate.rules).string.not_contains = "\000evil"]; }
+message StringInControl          { string val = 1 [(validate.rules).string = {in: ["\177A", "\001F"]}]; }
+message StringConstTrigraph      { string val = 1 [(validate.rules).string.const = "a??/b"]; }
+message StringPatternNul         { string val = 1 [(validate.rules).string.pattern = "^a\000b$"]; }

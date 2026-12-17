@@ -6,7 +6,7 @@ const constTpl = `{{ $f := .Field }}{{ $r := .Rules }}
 			{{- if isEnum $f }}
 			{{ err . "value must equal " (enumVal $f $r.GetConst) }}
 			{{- else }}
-			{{ err . "value must equal " (lit $r.GetConst) }}
+			{{ err . "value must equal " (quote $r.GetConst) }}
 			{{- end }}
 		}
 	{{ end }}
