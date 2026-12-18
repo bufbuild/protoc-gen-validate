@@ -67,7 +67,7 @@ RUN ln -s /usr/bin/python3.10 /usr/bin/python
 
 WORKDIR ${GOPATH}/src/github.com/envoyproxy/protoc-gen-validate
 
-# python tooling for linting and uploading to PyPI
+# python tooling for linting and building the PyPI package
 COPY requirements.txt .
 RUN python3.10 -m pip install -r requirements.txt
 
