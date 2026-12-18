@@ -150,7 +150,9 @@ python-release: prepare-python-release
 	# but why there's a collision or why setuptools stopped respecting the `build_lib` flag is unclear.
 	# As a workaround, we build a source distribution and then separately build a wheel from it.
 	python3.10 -m pip wheel --wheel-dir python/dist --no-deps python/dist/*
-	python3.10 -m twine upload --verbose --skip-existing --repository ${PYPI_REPO} --username "__token__" --password ${PGV_PYPI_TOKEN} python/dist/*
+	# uploading to PyPI is done by the release workflow using trusted publishing,
+	# so this target only builds and checks the distributions.
+	python3.10 -m twine check --strict python/dist/*
 
 .PHONY: check-generated
 check-generated: ## run during CI; this checks that the checked-in generated code matches the generated version.

@@ -1,7 +1,7 @@
 import configparser
 
 # There's two sets of requirements relevant for python. The first set in requirements.txt is installed
-# during the Docker build and is used for linting, building, and uploading the PGV python package to PyPI.
+# during the Docker build and is used for linting, building, and checking the PGV python package to PyPI.
 #
 # The other set is in the install_requires section of setup.cfg. This is what's needed to use the package.
 #
